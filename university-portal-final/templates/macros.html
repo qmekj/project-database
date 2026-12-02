@@ -1,0 +1,161 @@
+{# ---------------------------------------------------------------- KPI card #}
+{% macro kpi(label, value, icon, color='primary', sub=None, href=None) %}
+<div class="col-6 col-md-4 col-xl-2">
+  {% if href %}<a href="{{ href }}" class="text-decoration-none">{% endif %}
+  <div class="kpi-card kpi-{{ color }}">
+    <div class="kpi-icon"><i class="bi bi-{{ icon }}"></i></div>
+    <div class="kpi-value">{{ value if value is not none else '—' }}</div>
+    <div class="kpi-label">{{ label }}</div>
+    {% if sub %}<div class="kpi-sub">{{ sub }}</div>{% endif %}
+  </div>
+  {% if href %}</a>{% endif %}
+</div>
+{% endmacro %}
+
+{# ---------------------------------------------------------------- table cell #}
+{% macro cell(c, row) %}
+{%- set v = row[c.col] -%}
+{%- set sub = row[c.sub] if c.sub else none -%}
+{%- if c.fmt == 'mono' -%}
+  <span class="font-monospace text-secondary">#{{ v }}</span>
+{%- elif c.fmt == 'person' -%}
+  <div class="d-flex align-items-center gap-2">
+    {% if c.avatar is not defined or c.avatar %}<span class="avatar">{{ v|initials }}</span>{% endif %}
+    <div class="lh-sm"><div class="fw-semibold">{{ v or '—' }}</div>
+      {% if sub is not none %}<div class="small text-muted text-truncate" style="max-width:320px">{{ sub }}</div>{% endif %}</div>
+  </div>
+{%- elif c.fmt == 'badge' -%}
+  {% if v %}<span class="badge rounded-pill text-bg-{{ v|status_color }}">{{ v }}</span>{% else %}<span class="text-muted">—</span>{% endif %}
+{%- elif c.fmt == 'pill' -%}
+  {% if v %}<span class="badge rounded-pill bg-light text-dark border">{{ v }}</span>{% else %}<span class="text-muted">—</span>{% endif %}
+{%- elif c.fmt == 'count' -%}
+  <span class="badge bg-primary-subtle text-primary-emphasis rounded-pill px-3">{{ v if v is not none else 0 }}</span>
+{%- elif c.fmt == 'date' -%}
+  <span class="text-nowrap">{{ v|fmt_date }}</span>
+{%- elif c.fmt == 'timerange' -%}
+  <span class="text-nowrap"><i class="bi bi-clock text-muted me-1"></i>{{ v or '—' }} – {{ row[c.end] or '—' }}</span>
+{%- elif c.fmt == 'account' -%}
+  {% if v %}<span class="badge text-bg-success-subtle text-success-emphasis"><i class="bi bi-person-check me-1"></i>User #{{ v }}</span>
+  {% else %}<span class="badge text-bg-warning-subtle text-warning-emphasis"><i class="bi bi-person-x me-1"></i>No login</span>{% endif %}
+{%- elif c.fmt == 'linked' -%}
+  {% if v %}<div class="lh-sm"><div>{{ v }}</div><div class="small text-muted">{{ row.LinkedType }} #{{ row.LinkedID }}</div></div>
+  {% else %}<span class="text-muted small">Not linked</span>{% endif %}
+{%- elif c.fmt == 'score' -%}
+  {% set total = row[c.total] %}
+  {% set p = pct(v, 100) %}
+  <div class="d-flex align-items-center gap-2" style="min-width:150px">
+    <strong>{{ v }}</strong><span class="text-muted small">/ 100</span>
+    <div class="progress flex-grow-1" style="height:6px"><div class="progress-bar bg-{{ 'success' if p >= 85 else ('primary' if p >= 70 else ('warning' if p >= 50 else 'danger')) }}" style="width: {{ [p,100]|min }}%"></div></div>
+  </div>
+{%- elif c.fmt == 'strong' -%}
+  <div class="lh-sm"><div class="fw-semibold">{{ v if v is not none else '—' }}</div>
+  {% if sub is not none %}<div class="small text-muted">{{ sub }}</div>{% endif %}</div>
+{%- else -%}
+  <div class="lh-sm"><div>{{ v if v is not none and v != '' else '—' }}</div>
+  {% if sub is not none %}<div class="small text-muted">{{ sub }}</div>{% endif %}</div>
+{%- endif -%}
+{% endmacro %}
+
+{# ---------------------------------------------------------------- form field #}
+{% macro field(f, mode, options, readonly=false, pk=[]) %}
+{% set fid = mode ~ '-' ~ f.name %}
+{% set dflt = f.default_value() if mode == 'add' else none %}
+<div class="col-md-{{ f.col }}">
+{% if readonly %}
+  <label class="form-label" for="{{ fid }}">{{ f.label }}</label>
+  <input type="text" class="form-control bg-body-tertiary" id="{{ fid }}" data-col="{{ f.display }}" disabled>
+  <div class="form-text"><i class="bi bi-lock"></i> Cannot be changed.</div>
+{% elif f.type == 'checkbox' %}
+  <div class="form-check form-switch mt-md-4 pt-md-2">
+    <input class="form-check-input" type="checkbox" role="switch" name="{{ f.name }}" value="1" id="{{ fid }}"
+           data-col="{{ f.name }}" {% if dflt %}checked{% endif %}>
+    <label class="form-check-label" for="{{ fid }}">{{ f.label }}</label>
+  </div>
+{% else %}
+  <label class="form-label" for="{{ fid }}">{{ f.label }}
+    {% if f.required and not (mode == 'edit' and f.type == 'password') and not (mode == 'add' and f.name in pk) %}<span class="text-danger">*</span>{% endif %}
+  </label>
+  {% if f.type == 'select' %}
+    <select class="form-select" name="{{ f.name }}" id="{{ fid }}" data-col="{{ f.name }}"
+            {% if f.required %}required{% endif %} {% if f.depends_on %}data-depends-on="{{ f.depends_on }}"{% endif %}>
+      <option value="">{{ '— Select —' if f.required else '— None —' }}</option>
+      {% for o in options %}
+        <option value="{{ o.value }}" {% if o.key %}data-key="{{ o.key }}"{% endif %}
+                {% if o.groups is not none %}data-groups="{{ o.groups }}"{% endif %}
+                {% if dflt is not none and o.value == dflt|string %}selected{% endif %}>{{ o.label }}</option>
+      {% endfor %}
+    </select>
+  {% elif f.type == 'textarea' %}
+    <textarea class="form-control" name="{{ f.name }}" id="{{ fid }}" data-col="{{ f.name }}" rows="3"
+              {% if f.maxlength %}maxlength="{{ f.maxlength }}"{% endif %} {% if f.required %}required{% endif %}
+              placeholder="{{ f.placeholder }}">{{ dflt or '' }}</textarea>
+  {% elif f.type == 'password' %}
+    <input type="password" class="form-control" name="{{ f.name }}" id="{{ fid }}" autocomplete="new-password"
+           {% if f.minlength %}minlength="{{ f.minlength }}"{% endif %}
+           {% if mode == 'add' and f.required %}required{% endif %}
+           placeholder="{{ 'Leave blank to keep current' if mode == 'edit' else '••••••' }}">
+  {% else %}
+    <input type="{{ f.type }}" class="form-control" name="{{ f.name }}" id="{{ fid }}" data-col="{{ f.name }}"
+           {% if f.required and not (mode == 'add' and f.name in pk) %}required{% endif %}
+           {% if f.step %}step="{{ f.step }}"{% endif %}
+           {% if f.min is not none %}min="{{ f.min }}"{% endif %} {% if f.max is not none %}max="{{ f.max }}"{% endif %}
+           {% if f.maxlength %}maxlength="{{ f.maxlength }}"{% endif %}
+           placeholder="{{ f.placeholder }}" value="{{ dflt if dflt is not none else '' }}">
+  {% endif %}
+  {% set help = f.edit_help if (mode == 'edit' and f.edit_help) else f.help %}
+  {% if help and not (mode == 'edit' and f.help and 'auto-generate' in f.help) %}<div class="form-text">{{ help }}</div>{% endif %}
+{% endif %}
+</div>
+{% endmacro %}
+
+{# ---------------------------------------------------------------- pagination #}
+{% macro pagination(page, pages) %}
+{% if pages > 1 %}
+<nav><ul class="pagination pagination-sm mb-0">
+  <li class="page-item {% if page <= 1 %}disabled{% endif %}"><a class="page-link" href="{{ page_url(page - 1) }}">&lsaquo;</a></li>
+  {% for p in range(1, pages + 1) %}
+    {% if p == 1 or p == pages or (p - page)|abs <= 2 %}
+      <li class="page-item {% if p == page %}active{% endif %}"><a class="page-link" href="{{ page_url(p) }}">{{ p }}</a></li>
+    {% elif (p - page)|abs == 3 %}
+      <li class="page-item disabled"><span class="page-link">…</span></li>
+    {% endif %}
+  {% endfor %}
+  <li class="page-item {% if page >= pages %}disabled{% endif %}"><a class="page-link" href="{{ page_url(page + 1) }}">&rsaquo;</a></li>
+</ul></nav>
+{% endif %}
+{% endmacro %}
+
+{# ---------------------------------------------------------------- weekly timetable #}
+{% macro timetable(days, show_instructor=false) %}
+<div class="timetable">
+  {% for day, items in days.items() %}
+    <div class="tt-day">
+      <div class="tt-day-name">{{ day }}</div>
+      {% for s in items %}
+        <div class="tt-slot">
+          <div class="tt-time"><i class="bi bi-clock"></i> {{ s.StartTime }} – {{ s.EndTime }}</div>
+          <div class="tt-course">{{ s.CourseName }}</div>
+          {% if show_instructor and s.InstructorName %}<div class="tt-meta"><i class="bi bi-person"></i> {{ s.InstructorName }}</div>{% endif %}
+          <div class="tt-meta"><i class="bi bi-geo-alt"></i> {{ s.RoomNumber or 'Room TBA' }}{% if s.BuildingName %} · {{ s.BuildingName }}{% endif %}</div>
+        </div>
+      {% else %}
+        <div class="tt-empty">No classes</div>
+      {% endfor %}
+    </div>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{# ---------------------------------------------------------------- search bar #}
+{% macro search_bar(q, placeholder='Search…', reset_url=None) %}
+<div class="col-md">
+  <div class="input-group">
+    <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+    <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="{{ placeholder }}">
+  </div>
+</div>
+{% endmacro %}
+
+{% macro empty_state(text='No records found.', icon='inbox') %}
+<div class="empty-state"><i class="bi bi-{{ icon }}"></i><div>{{ text }}</div></div>
+{% endmacro %}

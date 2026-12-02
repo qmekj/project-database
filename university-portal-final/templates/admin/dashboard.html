@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% from "macros.html" import kpi %}
+{% block title %}Admin Dashboard{% endblock %}
+{% block page_heading %}<i class="bi bi-speedometer2 me-2 text-primary"></i>Admin Dashboard{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="h3 mb-1">Good to see you, {{ current_user.name }} 👋</h1>
+    <p class="text-muted mb-0">Here's what's happening across the university today.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('admin.students_list') }}" class="btn btn-outline-primary"><i class="bi bi-person-plus me-1"></i>Students</a>
+    <a href="{{ url_for('admin.courses_list') }}" class="btn btn-primary"><i class="bi bi-journal-plus me-1"></i>Courses</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  {{ kpi('Students', kpis.students, 'mortarboard', 'primary', href=url_for('admin.students_list')) }}
+  {{ kpi('Instructors', kpis.instructors, 'person-badge', 'info', href=url_for('admin.instructors_list')) }}
+  {{ kpi('Courses', kpis.courses, 'journal-bookmark', 'success', href=url_for('admin.courses_list')) }}
+  {{ kpi('Departments', kpis.departments, 'diagram-3', 'warning', href=url_for('admin.departments_list')) }}
+  {{ kpi('Active Enrollments', kpis.active_enrollments, 'person-check', 'danger', href=url_for('admin.enrollments_list', status='Enrolled')) }}
+  {{ kpi('Clubs', kpis.clubs, 'people', 'purple', href=url_for('admin.clubs_list')) }}
+</div>
+
+{% if plaintext_pw %}
+<div class="alert alert-warning d-flex align-items-center gap-2 shadow-sm">
+  <i class="bi bi-shield-exclamation fs-5"></i>
+  <div><strong>{{ plaintext_pw }}</strong> user account(s) have legacy passwords and need a reset. Updating a
+    password from <a href="{{ url_for('admin.users_list', pw='Legacy') }}" class="alert-link">User Accounts</a> stores it as a salted PBKDF2 hash.</div>
+</div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-xl-7">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white border-0 pt-3 d-flex justify-content-between">
+        <h2 class="h6 fw-bold mb-0"><i class="bi bi-diagram-3 me-2 text-primary"></i>Departments overview</h2>
+        <a href="{{ url_for('admin.departments_list') }}" class="small">Manage</a>
+      </div>
+      <div class="card-body">
+        {% set max_students = (by_department|map(attribute='Students')|max) or 1 %}
+        {% for d in by_department %}
+        <div class="mb-3">
+          <div class="d-flex justify-content-between small mb-1">
+            <span class="fw-semibold">{{ d.DepartmentName }}</span>
+            <span class="text-muted">{{ d.Students }} students · {{ d.Instructors }} instructors · {{ d.Courses }} courses</span>
+          </div>
+          <div class="progress" style="height:8px"><div class="progress-bar" style="width: {{ pct(d.Students, max_students) }}%"></div></div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-5">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white border-0 pt-3"><h2 class="h6 fw-bold mb-0"><i class="bi bi-people me-2 text-primary"></i>Club membership</h2></div>
+      <ul class="list-group list-group-flush">
+        {% for c in clubs %}
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          <span>{{ c.ClubName }}</span><span class="badge bg-primary-subtle text-primary-emphasis rounded-pill">{{ c.Members }} members</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <div class="col-xl-5">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white border-0 pt-3"><h2 class="h6 fw-bold mb-0"><i class="bi bi-bar-chart me-2 text-primary"></i>Top courses by enrollment</h2></div>
+      <div class="card-body">
+        {% set max_enr = (by_course|map(attribute='Enrolled')|max) or 1 %}
+        {% for c in by_course %}
+        <div class="d-flex align-items-center gap-3 mb-2">
+          <span class="font-monospace text-muted small" style="width:36px">{{ c.CourseID }}</span>
+          <div class="flex-grow-1">
+            <div class="small fw-semibold">{{ c.CourseName }}</div>
+            <div class="progress" style="height:6px"><div class="progress-bar bg-success" style="width: {{ pct(c.Enrolled, max_enr) }}%"></div></div>
+          </div>
+          <span class="small fw-bold">{{ c.Enrolled }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-7">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white border-0 pt-3 d-flex justify-content-between">
+        <h2 class="h6 fw-bold mb-0"><i class="bi bi-clock-history me-2 text-primary"></i>Latest enrollments</h2>
+        <a href="{{ url_for('admin.enrollments_list') }}" class="small">View all</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Student</th><th>Course</th><th>Semester</th><th>Date</th><th>Status</th></tr></thead>
+          <tbody>
+          {% for e in recent %}
+            <tr><td>{{ e.StudentName }}</td><td>{{ e.CourseName }}</td><td class="small">{{ e.SemesterName }}</td>
+              <td class="small text-nowrap">{{ e.EnrollmentDate|fmt_date }}</td>
+              <td><span class="badge rounded-pill text-bg-{{ e.Status|status_color }}">{{ e.Status }}</span></td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mt-1">
+  {% for label, value, icon, ep in [('User accounts', kpis.users, 'shield-lock', 'admin.users_list'), ('Weekly sessions', kpis.schedules, 'calendar-week', 'admin.schedules_list'), ('Classrooms', kpis.classrooms, 'door-open', 'admin.classes_list')] %}
+  <div class="col-md-4">
+    <a href="{{ url_for(ep) }}" class="mini-stat text-decoration-none">
+      <i class="bi bi-{{ icon }}"></i><div><div class="fw-bold fs-5">{{ value }}</div><div class="small text-muted">{{ label }}</div></div>
+      <i class="bi bi-chevron-right ms-auto text-muted"></i>
+    </a>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
+

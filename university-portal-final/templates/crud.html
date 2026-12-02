@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% from "macros.html" import cell, field, pagination, empty_state %}
+{% block title %}{{ r.title }}{% endblock %}
+{% block page_heading %}<i class="bi bi-{{ r.icon }} me-2 text-primary"></i>{{ r.title }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="h3 mb-1">{{ r.title }}</h1>
+    <p class="text-muted mb-0">{{ r.subtitle }}</p>
+  </div>
+  {% if r.can_add %}
+  <button class="btn btn-primary btn-lg-sm shadow-sm" data-bs-toggle="modal" data-bs-target="#addModal">
+    <i class="bi bi-plus-lg me-1"></i> Add {{ r.singular }}
+  </button>
+  {% endif %}
+</div>
+
+<div class="card border-0 shadow-sm">
+  <!-- Search & filters -->
+  <div class="card-header bg-white border-0 pt-3">
+    <form method="get" action="{{ r.url('list') }}" class="row g-2 align-items-center">
+      <div class="col-lg">
+        <div class="input-group">
+          <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+          <input type="search" name="q" value="{{ q }}" class="form-control"
+                 placeholder="Search {{ r.title|lower }}…">
+        </div>
+      </div>
+      {% for flt in filters %}
+      <div class="col-sm-6 col-lg-auto">
+        <select name="{{ flt.param }}" class="form-select" onchange="this.form.submit()">
+          <option value="">{{ flt.label }}</option>
+          {% for value, label in flt.options %}
+            <option value="{{ value }}" {% if flt.value == value|string %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endfor %}
+      <div class="col-auto">
+        <button class="btn btn-dark"><i class="bi bi-funnel me-1"></i>Search</button>
+        {% if any_filter %}<a href="{{ r.url('list') }}" class="btn btn-outline-secondary">Reset</a>{% endif %}
+      </div>
+    </form>
+  </div>
+
+  <!-- Results -->
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 data-table">
+      <thead>
+        <tr>
+          {% for c in r.columns %}<th>{{ c.label }}</th>{% endfor %}
+          {% if r.can_edit or r.can_delete %}<th class="text-end">Actions</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          {% for c in r.columns %}<td>{{ cell(c, row) }}</td>{% endfor %}
+          {% if r.can_edit or r.can_delete %}
+          <td class="text-end text-nowrap">
+            {% if r.can_edit %}
+            <button type="button" class="btn btn-sm btn-outline-primary" title="Edit"
+                    data-bs-toggle="modal" data-bs-target="#editModal" data-row='{{ row|tojson }}'>
+              <i class="bi bi-pencil-square"></i><span class="d-none d-xl-inline ms-1">Edit</span>
+            </button>
+            {% endif %}
+            {% if r.can_delete %}
+            <button type="button" class="btn btn-sm btn-outline-danger" title="Delete"
+                    data-bs-toggle="modal" data-bs-target="#deleteModal" data-row='{{ row|tojson }}'>
+              <i class="bi bi-trash3"></i><span class="d-none d-xl-inline ms-1">Delete</span>
+            </button>
+            {% endif %}
+          </td>
+          {% endif %}
+        </tr>
+        {% else %}
+        <tr><td colspan="{{ r.columns|length + 1 }}">
+          {{ empty_state('No ' ~ r.title|lower ~ ' match your search.' if any_filter else 'No ' ~ r.title|lower ~ ' yet.') }}
+        </td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <span class="small text-muted">
+      {% if total %}Showing {{ (page - 1) * r.per_page + 1 }}–{{ [page * r.per_page, total]|min }} of {{ total }}{% else %}0 results{% endif %}
+    </span>
+    {{ pagination(page, pages) }}
+  </div>
+</div>
+
+<!-- ============================ ADD MODAL ============================ -->
+{% if r.can_add %}
+<div class="modal fade" id="addModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <form class="modal-content needs-validation" method="post" action="{{ r.url('add') }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="_next" value="{{ next_url }}">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-plus-circle text-primary me-2"></i>Add {{ r.singular }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body"><div class="row g-3">
+        {% for f in r.fields if not f.edit_only %}
+          {{ field(f, 'add', field_options.get(f.name, []), pk=r.pk if r.manual_pk else []) }}
+        {% endfor %}
+      </div></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<!-- ============================ EDIT MODAL ============================ -->
+{% if r.can_edit %}
+<div class="modal fade js-row-modal" id="editModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <form class="modal-content needs-validation" method="post" action="{{ r.url('update') }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="_next" value="{{ next_url }}">
+      {% for c in r.pk %}<input type="hidden" name="pk_{{ c }}" data-col="{{ c }}">{% endfor %}
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-pencil-square text-primary me-2"></i>Update {{ r.singular }}
+          <span class="text-muted small ms-1" data-text-col="{{ r.label_col }}"></span></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body"><div class="row g-3">
+        {% for f in r.fields if not f.add_only %}
+          {{ field(f, 'edit', field_options.get(f.name, []), readonly=(f.readonly_on_edit or f.name in r.pk)) }}
+        {% endfor %}
+      </div></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Save changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<!-- ============================ DELETE MODAL ============================ -->
+{% if r.can_delete %}
+<div class="modal fade js-row-modal" id="deleteModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="post" action="{{ r.url('delete') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="_next" value="{{ next_url }}">
+      {% for c in r.pk %}<input type="hidden" name="pk_{{ c }}" data-col="{{ c }}">{% endfor %}
+      <div class="modal-header border-0">
+        <h5 class="modal-title text-danger"><i class="bi bi-exclamation-octagon me-2"></i>Delete {{ r.singular }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body pt-0">
+        <p class="mb-2">Are you sure you want to delete <strong data-text-col="{{ r.label_col }}"></strong>?
+          This action cannot be undone.</p>
+        {% if r.delete_note %}<div class="alert alert-info small py-2 mb-2"><i class="bi bi-info-circle me-1"></i>{{ r.delete_note }}</div>{% endif %}
+        {% if r.cascade %}
+        <div class="form-check p-3 ps-5 rounded bg-warning-subtle border border-warning-subtle">
+          <input class="form-check-input" type="checkbox" name="cascade" value="1" id="cascadeCheck">
+          <label class="form-check-label small" for="cascadeCheck">
+            <strong>{{ r.cascade_label }}</strong><br>
+            <span class="text-muted">Done safely in a single transaction. Leave unticked to delete only if nothing depends on this record.</span>
+          </label>
+        </div>
+        {% endif %}
+      </div>
+      <div class="modal-footer border-0">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-danger"><i class="bi bi-trash3 me-1"></i>Delete</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

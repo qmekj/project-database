@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% from "macros.html" import kpi, empty_state %}
+{% block title %}Student Dashboard{% endblock %}
+{% block page_heading %}<i class="bi bi-speedometer2 me-2 text-primary"></i>Student Dashboard{% endblock %}
+{% block content %}
+<div class="profile-banner mb-4">
+  <span class="avatar avatar-xl">{{ profile.Name|initials }}</span>
+  <div class="flex-grow-1">
+    <h1 class="h4 fw-bold mb-1">{{ profile.Name }}</h1>
+    <div class="d-flex flex-wrap gap-3 small opacity-75">
+      <span><i class="bi bi-hash"></i> {{ profile.StudentID }}</span>
+      <span><i class="bi bi-envelope"></i> {{ profile.Email }}</span>
+      <span><i class="bi bi-diagram-3"></i> {{ profile.DepartmentName or 'No department' }}</span>
+      <span><i class="bi bi-people"></i> {{ profile.ClubName or 'No club' }}</span>
+    </div>
+  </div>
+  <a href="{{ url_for('student.register') }}" class="btn btn-light btn-sm"><i class="bi bi-journal-plus me-1"></i>Register courses</a>
+</div>
+
+<div class="row g-3 mb-4">
+  {{ kpi('Active Courses', stats.courses, 'journal-bookmark', 'primary', href=url_for('student.register')) }}
+  {{ kpi('Credit Hours', stats.credits, 'hourglass-split', 'info') }}
+  {{ kpi('Avg. Score', stats.avg_score, 'award', 'success', href=url_for('student.grades')) }}
+  {{ kpi('Attendance', (stats.attendance_rate ~ '%') if stats.attendance_rate is not none else none, 'calendar-check', 'warning', href=url_for('student.attendance')) }}
+  {{ kpi('Upcoming Exams', upcoming|length, 'alarm', 'danger') }}
+  {{ kpi('Club', profile.ClubName or 'None', 'people', 'purple') }}
+</div>
+
+<div class="row g-4">
+  <div class="col-xl-8">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white border-0 pt-3"><h2 class="h6 fw-bold mb-0"><i class="bi bi-list-check me-2 text-primary"></i>My study plan</h2></div>
+      <div class="card-body pt-0">
+        {% for plan_name, items in plans.items() %}
+          <div class="fw-semibold mt-2 mb-2">{{ plan_name }} <span class="badge bg-light text-dark border">{{ items|sum(attribute='CreditHours') }} credit hours</span></div>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle">
+              <thead><tr><th>Rec. Sem.</th><th>Course</th><th>Credits</th><th>Type</th><th>My Status</th></tr></thead>
+              <tbody>
+              {% for c in items %}
+                <tr>
+                  <td><span class="badge bg-primary-subtle text-primary-emphasis rounded-pill">Sem {{ c.RecommendedSemester or '—' }}</span></td>
+                  <td>{{ c.CourseName }} <span class="small text-muted font-monospace">#{{ c.CourseID }}</span></td>
+                  <td>{{ c.CreditHours }}</td>
+                  <td>{% set t = 'Required' if c.IsRequired else 'Elective' %}<span class="badge text-bg-{{ t|status_color }}">{{ t }}</span></td>
+                  <td>{% if c.MyStatus %}<span class="badge rounded-pill text-bg-{{ c.MyStatus|status_color }}">{{ c.MyStatus }}</span>{% else %}<span class="small text-muted">Not taken</span>{% endif %}</td>
+                </tr>
+              {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          {{ empty_state('No study plan is defined for your department yet.', 'list-check') }}
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white border-0 pt-3"><h2 class="h6 fw-bold mb-0"><i class="bi bi-people me-2 text-primary"></i>Club membership</h2></div>
+      <div class="card-body">
+        {% if profile.ClubName %}
+          <div class="p-3 rounded bg-primary-subtle mb-3">
+            <div class="fw-semibold"><i class="bi bi-patch-check-fill text-primary me-1"></i>{{ profile.ClubName }}</div>
+            <div class="small text-muted">{{ profile.Description }}</div>
+          </div>
+        {% else %}
+          <p class="text-muted small">You are not a member of any club yet.</p>
+        {% endif %}
+        <form method="post" action="{{ url_for('student.update_club') }}" class="d-flex gap-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <select name="ClubID" class="form-select form-select-sm">
+            <option value="">— No club —</option>
+            {% for c in clubs %}
+              <option value="{{ c.ClubID }}" {% if profile.ClubID == c.ClubID %}selected{% endif %}>{{ c.ClubName }} ({{ c.Members }})</option>
+            {% endfor %}
+          </select>
+          <button class="btn btn-sm btn-primary text-nowrap">{{ 'Update' if profile.ClubName else 'Join' }}</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white border-0 pt-3"><h2 class="h6 fw-bold mb-0"><i class="bi bi-alarm me-2 text-primary"></i>Upcoming exams</h2></div>
+      <ul class="list-group list-group-flush">
+        {% for e in upcoming %}
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            <div><div class="fw-semibold small">{{ e.CourseName }}</div><span class="badge text-bg-{{ e.ExamType|status_color }}">{{ e.ExamType }}</span></div>
+            <span class="small text-nowrap">{{ e.ExamDate|fmt_date }}</span>
+          </li>
+        {% else %}
+          <li class="list-group-item">{{ empty_state('No upcoming exams.', 'calendar2-check') }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

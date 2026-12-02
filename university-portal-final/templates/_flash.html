@@ -1,0 +1,15 @@
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <div class="flash-stack">
+      {% for category, message in messages %}
+        {% set cat = 'danger' if category == 'error' else (category if category in ['success','info','warning','danger'] else 'info') %}
+        <div class="alert alert-{{ cat }} alert-dismissible fade show d-flex align-items-start gap-2 shadow-sm" role="alert">
+          <i class="bi bi-{{ {'success':'check-circle-fill','danger':'x-octagon-fill','warning':'exclamation-triangle-fill','info':'info-circle-fill'}[cat] }} fs-5"></i>
+          <div>{{ message }}</div>
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endwith %}
+
