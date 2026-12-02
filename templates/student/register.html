@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% from "macros.html" import empty_state %}
+{% block title %}Course Registration{% endblock %}
+{% block page_heading %}<i class="bi bi-journal-plus me-2 text-primary"></i>Course Registration{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div><h1 class="h3 mb-1">Course Registration</h1>
+    <p class="text-muted mb-0">Search the course catalogue, enroll, update your status or drop courses.</p></div>
+  <form method="get" class="d-flex align-items-center gap-2">
+    <label class="small text-muted text-nowrap" for="semSel">Semester</label>
+    <select id="semSel" name="semester" class="form-select" onchange="this.form.submit()">
+      {% for v, l in semesters %}<option value="{{ v }}" {% if semester == v|string %}selected{% endif %}>{{ l }}</option>{% endfor %}
+    </select>
+  </form>
+</div>
+
+<!-- My enrollments -->
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-header bg-white border-0 pt-3 d-flex justify-content-between align-items-center">
+    <h2 class="h6 fw-bold mb-0"><i class="bi bi-bookmark-check me-2 text-primary"></i>My enrollments this semester</h2>
+    <span class="badge bg-primary rounded-pill">{{ credits }} active credit hours</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead><tr><th>Course</th><th>Instructor</th><th>Credits</th><th>Enrolled on</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+      <tbody>
+      {% for m in mine %}
+        <tr>
+          <td><div class="fw-semibold">{{ m.CourseName }}</div><div class="small text-muted font-monospace">#{{ m.CourseID }}</div></td>
+          <td>{{ m.InstructorName or '—' }}</td>
+          <td>{{ m.CreditHours }}</td>
+          <td class="small">{{ m.EnrollmentDate|fmt_date }}</td>
+          <td><span class="badge rounded-pill text-bg-{{ m.Status|status_color }}">{{ m.Status }}</span></td>
+          <td class="text-end text-nowrap">
+            <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#statusModal{{ m.EnrollmentID }}">
+              <i class="bi bi-pencil-square"></i> Update</button>
+            <button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#dropModal{{ m.EnrollmentID }}">
+              <i class="bi bi-x-circle"></i> Drop</button>
+
+            <!-- Update status modal -->
+            <div class="modal fade text-start" id="statusModal{{ m.EnrollmentID }}" tabindex="-1">
+              <div class="modal-dialog modal-dialog-centered">
+                <form class="modal-content" method="post" action="{{ url_for('student.update_enrollment', enrollment_id=m.EnrollmentID) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="semester" value="{{ semester }}">
+                  <div class="modal-header"><h5 class="modal-title">Update enrollment</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                  <div class="modal-body">
+                    <p class="mb-2"><strong>{{ m.CourseName }}</strong> · {{ m.SemesterName }}</p>
+                    <label class="form-label">Status</label>
+                    <select name="Status" class="form-select">
+                      {% for s in status_choices %}<option value="{{ s }}" {% if s == m.Status %}selected{% endif %}>{{ s }}</option>{% endfor %}
+                    </select>
+                    <div class="form-text">Withdrawn courses keep their record but no longer count towards your load.</div>
+                  </div>
+                  <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button class="btn btn-primary">Save</button></div>
+                </form>
+              </div>
+            </div>
+            <!-- Drop modal -->
+            <div class="modal fade text-start" id="dropModal{{ m.EnrollmentID }}" tabindex="-1">
+              <div class="modal-dialog modal-dialog-centered">
+                <form class="modal-content" method="post" action="{{ url_for('student.drop_enrollment', enrollment_id=m.EnrollmentID) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="semester" value="{{ semester }}">
+                  <div class="modal-header border-0"><h5 class="modal-title text-danger"><i class="bi bi-exclamation-octagon me-2"></i>Drop course</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                  <div class="modal-body pt-0">Drop <strong>{{ m.CourseName }}</strong> for {{ m.SemesterName }}? The enrollment record will be deleted.</div>
+                  <div class="modal-footer border-0"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button class="btn btn-danger">Drop course</button></div>
+                </form>
+              </div>
+            </div>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6">{{ empty_state('You have no enrollments in this semester yet.', 'bookmark') }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Catalogue -->
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white border-0 pt-3">
+    <form method="get" class="row g-2 align-items-center">
+      <input type="hidden" name="semester" value="{{ semester }}">
+      <div class="col-md">
+        <div class="input-group"><span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+          <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Search available courses by name, code, instructor or department…"></div>
+      </div>
+      <div class="col-md-auto">
+        <select name="dept" class="form-select" onchange="this.form.submit()">
+          <option value="">All departments</option>
+          {% for v, l in departments %}<option value="{{ v }}" {% if dept == v|string %}selected{% endif %}>{{ l }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-auto"><button class="btn btn-dark"><i class="bi bi-funnel me-1"></i>Search</button>
+        {% if q or dept %}<a href="{{ url_for('student.register', semester=semester) }}" class="btn btn-outline-secondary">Reset</a>{% endif %}</div>
+    </form>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Course</th><th>Instructor</th><th>Credits</th><th>Schedule</th><th>Room</th><th>Seats</th><th class="text-end">Action</th></tr></thead>
+      <tbody>
+      {% for c in courses %}
+        <tr>
+          <td><div class="fw-semibold">{{ c.CourseName }}</div><div class="small text-muted"><span class="font-monospace">#{{ c.CourseID }}</span> · {{ c.DepartmentName or '—' }}</div></td>
+          <td>{{ c.InstructorName or 'TBA' }}</td>
+          <td><span class="badge bg-light text-dark border">{{ c.CreditHours }}</span></td>
+          <td class="small">{% if c.Sessions %}{% for s in c.Sessions.split(' | ') %}<div class="text-nowrap"><i class="bi bi-clock text-muted me-1"></i>{{ s }}</div>{% endfor %}{% else %}<span class="text-muted">Not scheduled this semester</span>{% endif %}</td>
+          <td class="small">{% if c.Rooms %}{% for r in c.Rooms.split(' | ') %}<div><i class="bi bi-geo-alt text-muted me-1"></i>{{ r }}</div>{% endfor %}{% else %}<span class="text-muted">TBA</span>{% endif %}</td>
+          <td class="small">{% if c.Capacity %}{{ c.EnrolledCount }} / {{ c.Capacity }}{% else %}{{ c.EnrolledCount }} enrolled{% endif %}</td>
+          <td class="text-end">
+            {% if c.MyStatus == 'Enrolled' %}
+              <span class="badge text-bg-success"><i class="bi bi-check2"></i> Enrolled</span>
+            {% else %}
+              <form method="post" action="{{ url_for('student.enroll') }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="CourseID" value="{{ c.CourseID }}">
+                <input type="hidden" name="semester" value="{{ semester }}">
+                <button class="btn btn-sm btn-primary" {% if c.Capacity and c.EnrolledCount >= c.Capacity %}disabled{% endif %}>
+                  <i class="bi bi-plus-lg"></i> {{ 'Re-enroll' if c.MyStatus else 'Enroll' }}</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7">{{ empty_state('No courses match your search.') }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card-footer bg-white small text-muted">{{ courses|length }} course(s)</div>
+</div>
+{% endblock %}
+

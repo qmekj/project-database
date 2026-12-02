@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% from "macros.html" import kpi, timetable, empty_state %}
+{% block title %}Instructor Dashboard{% endblock %}
+{% block page_heading %}<i class="bi bi-speedometer2 me-2 text-primary"></i>Instructor Dashboard{% endblock %}
+{% block content %}
+<div class="profile-banner mb-4">
+  <span class="avatar avatar-xl">{{ profile.Name|initials }}</span>
+  <div class="flex-grow-1">
+    <h1 class="h4 fw-bold mb-1">{{ profile.Name }}</h1>
+    <div class="d-flex flex-wrap gap-3 small opacity-75">
+      <span><i class="bi bi-hash"></i> Instructor {{ profile.InstructorID }}</span>
+      <span><i class="bi bi-envelope"></i> {{ profile.Email }}</span>
+      <span><i class="bi bi-diagram-3"></i> {{ profile.DepartmentName or 'No department' }}</span>
+      {% if profile.HeadOf %}<span class="badge bg-warning text-dark"><i class="bi bi-star-fill"></i> Head of {{ profile.HeadOf }}</span>{% endif %}
+    </div>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a href="{{ url_for('instructor.exams_list') }}" class="btn btn-light btn-sm"><i class="bi bi-file-earmark-plus me-1"></i>Exams</a>
+    <a href="{{ url_for('instructor.grades_list') }}" class="btn btn-light btn-sm"><i class="bi bi-award me-1"></i>Grades</a>
+    <a href="{{ url_for('instructor.attendance_list') }}" class="btn btn-light btn-sm"><i class="bi bi-calendar-check me-1"></i>Attendance</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  {{ kpi('My Courses', courses|length, 'journal-bookmark', 'primary') }}
+  {{ kpi('Students', stats.students, 'people', 'info', href=url_for('instructor.roster')) }}
+  {{ kpi('Exams', stats.exams, 'file-earmark-text', 'warning', href=url_for('instructor.exams_list')) }}
+  {{ kpi('Grades Recorded', stats.grades, 'award', 'success', href=url_for('instructor.grades_list')) }}
+  {{ kpi('Avg. Score', stats.avg_score, 'graph-up', 'purple') }}
+  {{ kpi('Attendance Rate', (stats.attendance_rate ~ '%') if stats.attendance_rate is not none else none, 'calendar-check', 'danger', href=url_for('instructor.attendance_list')) }}
+</div>
+
+<div class="row g-4">
+  <div class="col-xl-8">
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white border-0 pt-3"><h2 class="h6 fw-bold mb-0"><i class="bi bi-journal-bookmark me-2 text-primary"></i>Assigned courses</h2></div>
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead><tr><th>Course</th><th>Department</th><th>Credits</th><th>Enrolled</th><th>Exams</th><th>Sessions/wk</th><th></th></tr></thead>
+          <tbody>
+          {% for c in courses %}
+            <tr>
+              <td><div class="fw-semibold">{{ c.CourseName }}</div><div class="small text-muted font-monospace">#{{ c.CourseID }}</div></td>
+              <td>{{ c.DepartmentName or '—' }}</td>
+              <td><span class="badge bg-light text-dark border">{{ c.CreditHours }}</span></td>
+              <td><span class="badge bg-primary-subtle text-primary-emphasis rounded-pill px-3">{{ c.Enrolled }}</span></td>
+              <td>{{ c.Exams }}</td><td>{{ c.Sessions }}</td>
+              <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('instructor.roster', course=c.CourseID) }}">Roster</a></td>
+            </tr>
+          {% else %}
+            <tr><td colspan="7">{{ empty_state('No courses are assigned to you yet.') }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-4">
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white border-0 pt-3"><h2 class="h6 fw-bold mb-0"><i class="bi bi-alarm me-2 text-primary"></i>Upcoming exams</h2></div>
+      <ul class="list-group list-group-flush">
+        {% for e in upcoming %}
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            <div><div class="fw-semibold small">{{ e.CourseName }}</div>
+              <span class="badge text-bg-{{ e.ExamType|status_color }}">{{ e.ExamType }}</span> <span class="small text-muted">{{ e.TotalMarks }} marks</span></div>
+            <span class="small text-nowrap">{{ e.ExamDate|fmt_date }}</span>
+          </li>
+        {% else %}
+          <li class="list-group-item">{{ empty_state('No upcoming exams.', 'calendar2-check') }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white border-0 pt-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <h2 class="h6 fw-bold mb-0"><i class="bi bi-calendar-week me-2 text-primary"></i>Weekly class schedule</h2>
+    <form method="get" class="d-flex gap-2">
+      <select name="semester" class="form-select form-select-sm" onchange="this.form.submit()">
+        <option value="all" {% if semester == 'all' %}selected{% endif %}>All semesters</option>
+        {% for v, l in semesters %}<option value="{{ v }}" {% if semester == v|string %}selected{% endif %}>{{ l }}</option>{% endfor %}
+      </select>
+    </form>
+  </div>
+  <div class="card-body">{{ timetable(week) }}</div>
+</div>
+{% endblock %}
